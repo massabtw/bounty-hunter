@@ -1,0 +1,12 @@
+bin/
+obj/
+tests/
+.git/
+.github/
+.vs/
+.idea/
+.env
+.env.*
+!.env.example
+README.md
+SPEC.md
