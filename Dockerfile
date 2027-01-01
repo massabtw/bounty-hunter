@@ -17,8 +17,7 @@ RUN dotnet publish src/BountyHunter.Host/BountyHunter.Host.csproj -c Release -o 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0-alpine AS runtime
 WORKDIR /app
 
-ENV ASPNETCORE_URLS=http://+:8080 \
-    DOTNET_RUNNING_IN_CONTAINER=true \
+ENV DOTNET_RUNNING_IN_CONTAINER=true \
     DOTNET_EnableDiagnostics=0
 
 COPY --from=build /app/publish ./
@@ -27,6 +26,6 @@ USER app
 EXPOSE 8080
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
-    CMD wget -qO- http://localhost:8080/health || exit 1
+    CMD sh -c 'wget -qO- "http://localhost:${PORT:-8080}/ping" || exit 1'
 
 ENTRYPOINT ["dotnet", "BountyHunter.Host.dll"]

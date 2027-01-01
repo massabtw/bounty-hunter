@@ -16,6 +16,17 @@ DotEnvLoader.Load();
 
 var builder = WebApplication.CreateBuilder(args);
 
+var portEnv = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(portEnv) && int.TryParse(portEnv.Trim(), out var port) && port is > 0 and <= 65535)
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+else if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")) &&
+         !args.Any(a => a.StartsWith("--urls", StringComparison.OrdinalIgnoreCase)))
+{
+    builder.WebHost.UseUrls("http://0.0.0.0:8080");
+}
+
 var bhOptions = BountyHunterOptions.BindFromConfiguration(builder.Configuration);
 builder.Services.AddSingleton(Options.Create(bhOptions));
 
@@ -121,6 +132,8 @@ using (var scope = app.Services.CreateScope())
         stateCache.ExternalIdCount,
         nextFollowUp?.ToString("O") ?? "nenhum");
 }
+
+app.MapGet("/ping", () => Results.Ok(new { status = "ok" }));
 
 app.MapGet("/health", async (ILeadRepository repository, CancellationToken ct) =>
 {
