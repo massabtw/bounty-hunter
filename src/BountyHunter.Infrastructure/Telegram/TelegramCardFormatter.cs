@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 using BountyHunter.Application.Services;
 using BountyHunter.Domain.Entities;
 using BountyHunter.Domain.Enums;
@@ -46,7 +47,7 @@ public static class TelegramCardFormatter
             sb.AppendLine();
         }
 
-        AppendLinks(sb, lead);
+        AppendLinks(sb, lead, lead.PitchDraft);
         return sb.ToString().TrimEnd();
     }
 
@@ -70,7 +71,7 @@ public static class TelegramCardFormatter
             sb.AppendLine();
         }
 
-        AppendLinks(sb, lead);
+        AppendLinks(sb, lead, lead.FollowUpDraft);
         return sb.ToString().TrimEnd();
     }
 
@@ -117,16 +118,79 @@ public static class TelegramCardFormatter
         return !string.IsNullOrWhiteSpace(action);
     }
 
-    private static void AppendLinks(StringBuilder sb, Lead lead)
+    public static string BuildWhatsAppUrl(string baseWhatsAppUrl, string? messageText)
+    {
+        if (string.IsNullOrWhiteSpace(messageText))
+            return baseWhatsAppUrl;
+
+        return $"{baseWhatsAppUrl}?text={Uri.EscapeDataString(messageText.Trim())}";
+    }
+
+    public static string? ExtractWebsiteUrl(Lead lead)
+    {
+        if (string.IsNullOrWhiteSpace(lead.RawContent))
+            return null;
+
+        try
+        {
+            using var doc = JsonDocument.Parse(lead.RawContent);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return null;
+
+            string? rawWebsite = null;
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                if (prop.Name.Equals("WebsiteUri", StringComparison.OrdinalIgnoreCase) &&
+                    prop.Value.ValueKind == JsonValueKind.String)
+                {
+                    rawWebsite = prop.Value.GetString()?.Trim();
+                    break;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(rawWebsite))
+                return null;
+
+            if (!rawWebsite.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                !rawWebsite.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                rawWebsite = "http://" + rawWebsite;
+            }
+
+            if (Uri.TryCreate(rawWebsite, UriKind.Absolute, out var uri) &&
+                (uri.Scheme.Equals("http", StringComparison.OrdinalIgnoreCase) ||
+                 uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)))
+            {
+                return uri.ToString();
+            }
+
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static void AppendLinks(StringBuilder sb, Lead lead, string? prefillText)
     {
         if (lead.Source == LeadSource.GooglePlaces)
         {
+            var websiteUrl = ExtractWebsiteUrl(lead);
+            if (!string.IsNullOrWhiteSpace(websiteUrl))
+            {
+                sb.AppendLine($"🌐 <a href=\"{EncodeAttr(websiteUrl)}\">Abrir Site</a>");
+            }
+
             var phone = PhoneNumberNormalizer.NormalizeBrazil(lead.ContactInfo);
             if (!string.IsNullOrWhiteSpace(phone.WhatsAppUrl))
             {
-                sb.AppendLine($"📲 <a href=\"{EncodeAttr(phone.WhatsAppUrl)}\">Abrir WhatsApp ({Encode(phone.E164 ?? lead.ContactInfo ?? "")})</a>");
+                var waLink = BuildWhatsAppUrl(phone.WhatsAppUrl, prefillText);
+                sb.AppendLine($"📲 <a href=\"{EncodeAttr(waLink)}\">Abrir WhatsApp ({Encode(phone.E164 ?? lead.ContactInfo ?? "")})</a>");
             }
-            if (!string.IsNullOrWhiteSpace(lead.Url))
+
+            if (!string.IsNullOrWhiteSpace(lead.Url) &&
+                !string.Equals(lead.Url, websiteUrl, StringComparison.OrdinalIgnoreCase))
             {
                 sb.AppendLine($"🗺️ <a href=\"{EncodeAttr(lead.Url)}\">Abrir no Google Maps</a>");
             }

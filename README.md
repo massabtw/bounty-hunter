@@ -21,7 +21,7 @@ Clean Architecture enxuta em 4 projetos + suíte xUnit:
 
 2. **Groq API (Triagem & Rascunhos)**
    - Crie uma conta gratuita em [console.groq.com](https://console.groq.com) e gere uma API key.
-   - Preencha `GROQ_API_KEY` (modelo padrão: `llama-3.3-70b-versatile`).
+   - Preencha `GROQ_API_KEY` (modelo padrão: `openai/gpt-oss-120b`).
 
 3. **Telegram Bot**
    - Fale com [@BotFather](https://t.me/BotFather) → `/newbot` → copie o token para `TELEGRAM_BOT_TOKEN`.

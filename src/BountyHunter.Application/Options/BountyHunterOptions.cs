@@ -16,7 +16,7 @@ public sealed class BountyHunterOptions
 
     public string DatabaseUrl { get; set; } = string.Empty;
     public string GroqApiKey { get; set; } = string.Empty;
-    public string GroqModel { get; set; } = "llama-3.3-70b-versatile";
+    public string GroqModel { get; set; } = "openai/gpt-oss-120b";
     public string TelegramBotToken { get; set; } = string.Empty;
     public long TelegramAllowedChatId { get; set; }
     public int? TelegramTopicHotId { get; set; }

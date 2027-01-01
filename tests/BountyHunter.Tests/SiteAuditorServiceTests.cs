@@ -137,6 +137,45 @@ public sealed class SiteAuditorServiceTests
         Assert.Equal(25, result.BaseScore);
     }
 
+    [Fact]
+    public async Task AuditAsync_DetectsViewportAfterMoreThan64KbOfInlineCss()
+    {
+        var largeInlineCss = new string('a', 110 * 1024);
+        var html = $"<html><head><style>{largeInlineCss}</style><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\"></head><body>Ok</body></html>";
+
+        var auditor = CreateAuditor(
+            _ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(html, Encoding.UTF8, "text/html")
+            },
+            _ => throw new InvalidOperationException("PageSpeed não deve ser chamado sem chave."),
+            pageSpeedApiKey: "");
+
+        var result = await auditor.AuditAsync("https://elementor-pesado.com.br");
+
+        Assert.True(result.IsHealthy);
+        Assert.Equal(SiteHealthIssue.Healthy, result.PrimaryIssue);
+    }
+
+    [Fact]
+    public async Task AuditAsync_DetectsViewportWithSpacesAndReorderedAttributes()
+    {
+        const string html = """<html><head><meta content="width=device-width"   NAME = ' viewport ' /></head><body>Ok</body></html>""";
+
+        var auditor = CreateAuditor(
+            _ => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(html, Encoding.UTF8, "text/html")
+            },
+            _ => throw new InvalidOperationException("PageSpeed não deve ser chamado sem chave."),
+            pageSpeedApiKey: "");
+
+        var result = await auditor.AuditAsync("https://reordenado.com.br");
+
+        Assert.True(result.IsHealthy);
+        Assert.Equal(SiteHealthIssue.Healthy, result.PrimaryIssue);
+    }
+
     private static SiteAuditorService CreateAuditor(
         Func<HttpRequestMessage, HttpResponseMessage> siteHandler,
         Func<HttpRequestMessage, HttpResponseMessage> pageSpeedHandler,

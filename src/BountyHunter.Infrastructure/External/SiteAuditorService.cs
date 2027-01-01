@@ -17,7 +17,7 @@ public sealed partial class SiteAuditorService(
 {
     public const string SiteAuditClientName = "SiteAudit";
     public const string PageSpeedClientName = "PageSpeed";
-    private const int MaxHtmlBytes = 64 * 1024;
+    private const int MaxHtmlBytes = 256 * 1024;
     private const int SlowMobileThreshold = 55;
 
     private static readonly string[] SocialDomains =
@@ -242,6 +242,12 @@ public sealed partial class SiteAuditorService(
 
             ms.Write(buffer, 0, read);
             total += read;
+
+            var current = Encoding.UTF8.GetString(ms.ToArray());
+            if (current.Contains("</head>", StringComparison.OrdinalIgnoreCase))
+            {
+                return current;
+            }
         }
 
         return Encoding.UTF8.GetString(ms.ToArray());
@@ -268,6 +274,6 @@ public sealed partial class SiteAuditorService(
         return issues[0];
     }
 
-    [GeneratedRegex("""<meta[^>]+name\s*=\s*["']?viewport["']?""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex("""<meta\b[^>]*\bname\s*=\s*["']?\s*viewport\s*["']?[^>]*>""", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ViewportMetaRegex();
 }
